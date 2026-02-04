@@ -26,6 +26,7 @@ import { EOL } from "os"
 import { WebCommand } from "./cli/cmd/web"
 import { PrCommand } from "./cli/cmd/pr"
 import { SessionCommand } from "./cli/cmd/session"
+import { initializeRaindrop, forceFlushRaindrop } from "./telemetry/raindrop"
 
 process.on("unhandledRejection", (e) => {
   Log.Default.error("rejection", {
@@ -66,6 +67,9 @@ const cli = yargs(hideBin(process.argv))
         return "INFO"
       })(),
     })
+
+    // Initialize Raindrop telemetry
+    initializeRaindrop()
 
     process.env.AGENT = "1"
     process.env.OPENCODE = "1"
@@ -151,6 +155,8 @@ try {
   }
   process.exitCode = 1
 } finally {
+  // Flush any pending telemetry spans before exit
+  await forceFlushRaindrop()
   // Some subprocesses don't react properly to SIGTERM and similar signals.
   // Most notably, some docker-container-based MCP servers don't handle such signals unless
   // run using `docker run --init`.

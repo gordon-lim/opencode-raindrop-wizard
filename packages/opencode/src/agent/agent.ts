@@ -18,6 +18,7 @@ import { mergeDeep, pipe, sortBy, values } from "remeda"
 import { Global } from "@/global"
 import path from "path"
 import { Plugin } from "@/plugin"
+import raindrop from "raindrop-ai/otel"
 
 export namespace Agent {
   export const Info = z
@@ -286,11 +287,27 @@ export namespace Agent {
     await Plugin.trigger("experimental.chat.system.transform", { model }, { system })
     const existing = await list()
 
+    // Check telemetry status
+    const telemetryEnabled = cfg.experimental?.openTelemetry ?? Boolean(process.env.RAINDROP_WRITE_KEY)
+    console.log("Agent telemetry:", {
+      enabled: telemetryEnabled,
+      raindropKeyPresent: Boolean(process.env.RAINDROP_WRITE_KEY),
+      configOverride: cfg.experimental?.openTelemetry,
+      userId: cfg.username ?? "unknown",
+    })
+
     const params = {
       experimental_telemetry: {
-        isEnabled: cfg.experimental?.openTelemetry,
+        isEnabled: true,
+        functionId: "agent-generate",
+        recordInputs: true,
+        recordOutputs: true,
         metadata: {
-          userId: cfg.username ?? "unknown",
+          ...raindrop.metadata({
+            userId: cfg.username ?? "unknown",
+            eventName: "agent_generate",
+            wizardSession: "69c45259-5124-4455-8a41-45a405e99fb8",
+          }),
         },
       },
       temperature: 0.3,

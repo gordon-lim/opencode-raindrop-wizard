@@ -22,6 +22,7 @@ import { SystemPrompt } from "./system"
 import { Flag } from "@/flag/flag"
 import { PermissionNext } from "@/permission/next"
 import { Auth } from "@/auth"
+import raindrop from "raindrop-ai/otel"
 
 export namespace LLM {
   const log = Log.create({ service: "llm" })
@@ -179,6 +180,16 @@ export namespace LLM {
       })
     }
 
+    // Check telemetry status and log
+    const telemetryEnabled = cfg.experimental?.openTelemetry ?? Boolean(process.env.RAINDROP_WRITE_KEY)
+    l.info("telemetry status", {
+      enabled: telemetryEnabled,
+      raindropKeyPresent: Boolean(process.env.RAINDROP_WRITE_KEY),
+      configOverride: cfg.experimental?.openTelemetry,
+      userId: cfg.username ?? "unknown",
+      sessionID: input.sessionID,
+    })
+
     return streamText({
       onError(error) {
         l.error("stream error", {
@@ -262,9 +273,17 @@ export namespace LLM {
         ],
       }),
       experimental_telemetry: {
-        isEnabled: cfg.experimental?.openTelemetry,
+        isEnabled: true,
+        functionId: "llm-stream",
+        recordInputs: true,
+        recordOutputs: true,
         metadata: {
-          userId: cfg.username ?? "unknown",
+          ...raindrop.metadata({
+            userId: cfg.username ?? "unknown",
+            eventName: "llm_stream",
+            convoId: input.sessionID,
+            wizardSession: "69c45259-5124-4455-8a41-45a405e99fb8",
+          }),
           sessionId: input.sessionID,
         },
       },
